@@ -10,29 +10,42 @@ permissions:
 
 jobs:
   deploy-dev:
-    name: Deploy dev from main
+    name: Deploy tested main commit to dev
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main'
     runs-on: [self-hosted, linux, the-stand-dev]
     timeout-minutes: 30
     concurrency:
       group: the-stand-dev-deploy
       cancel-in-progress: false
+    env:
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - name: Deploy main
-        run: sudo /opt/the-stand/deploy.sh
+      - name: Require the versioned exact-ref deploy helper
+        run: grep -Fqx 'DEPLOY_SCRIPT_API=1' /opt/the-stand/deploy.sh
+      - name: Deploy the exact commit tested by CI
+        run: sudo /opt/the-stand/deploy.sh main "$TARGET_SHA"
 
   deploy-production:
-    name: Deploy production release
+    name: Deploy tested release commit to production
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
       startsWith(github.event.workflow_run.head_branch, 'v')
     runs-on: [self-hosted, linux, the-stand-production]
     timeout-minutes: 30
     concurrency:
       group: the-stand-production-deploy
       cancel-in-progress: false
+    env:
+      TARGET_TAG: ${{ github.event.workflow_run.head_branch }}
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - name: Deploy release tag
-        run: sudo /opt/the-stand/deploy.sh
+      - name: Require the versioned exact-ref deploy helper
+        run: grep -Fqx 'DEPLOY_SCRIPT_API=1' /opt/the-stand/deploy.sh
+      - name: Deploy the exact tag commit tested by CI
+        run: sudo /opt/the-stand/deploy.sh release "$TARGET_TAG" "$TARGET_SHA"

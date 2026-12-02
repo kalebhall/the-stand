@@ -67,6 +67,9 @@ jobs:
           GRANT ALL ON SCHEMA public TO stand_test;
           SQL
 
+      - name: Check deployment helper syntax
+        run: bash -n infra/scripts/deploy.sh
+
       - name: Lint
         run: npm run lint
 

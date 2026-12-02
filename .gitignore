@@ -4,6 +4,7 @@ dist/
 test-results/
 *.tsbuildinfo
 .migrations-applied.json
+.deployed-*-sha
 .env
 .env.*
 !.env.example
