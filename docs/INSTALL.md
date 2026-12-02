@@ -842,13 +842,40 @@ Record the date, backup filename, restore duration, result, and operator in the 
 
 ## SECTION 14 — UPDATES
 
+For a manual update, use the tested commit/ref and follow the backup, migration, build, restart, and health-check steps below. Do not use an unqualified `git pull` for a production release.
+
+### GitHub Actions deployment
+
+The repository deployment workflow is designed to deploy only after the matching CI run succeeds: pushes to `main` go to dev; version-tag pushes (`v...`) go to production. It passes the CI run's exact commit SHA (and exact release tag) to `infra/scripts/deploy.sh`. The helper validates that the tag resolves to that SHA, creates a backup when the backup script is installed, migrates and builds, restarts the web/worker services, and checks `/health`.
+
+Before enabling the self-hosted runners, an administrator must install the reviewed helper on **both** servers. After the helper change is merged to `main`, run on each server:
+
+```bash
+sudo -u the-stand -H bash -lc 'cd /opt/the-stand/app && git fetch origin main && git show origin/main:infra/scripts/deploy.sh > /opt/the-stand/app/.deploy-helper.tmp'
+sudo install -o root -g root -m 0755 /opt/the-stand/app/.deploy-helper.tmp /opt/the-stand/deploy.sh
+sudo rm -f /opt/the-stand/app/.deploy-helper.tmp
+sudo grep -Fqx 'DEPLOY_SCRIPT_API=1' /opt/the-stand/deploy.sh
 ```
-sudo -u the-stand -H bash -lc "cd /opt/the-stand/app && git pull"
-sudo -u the-stand -H bash -lc "cd /opt/the-stand/app && npm install"
-sudo -u the-stand -H bash -lc "cd /opt/the-stand/app && npm --workspace @the-stand/web run db:migrate"
-sudo -u the-stand -H bash -lc "cd /opt/the-stand/app && npm --workspace @the-stand/web run build"
-sudo systemctl restart the-stand
+
+The workflow checks the helper API marker and fails closed if the old server-side deployment script is still installed. Configure one GitHub Actions runner on each server with labels `the-stand-dev` and `the-stand-production`; run each runner under its own unprivileged service account. Grant only that runner account permission to invoke the root-owned `/opt/the-stand/deploy.sh` helper. Never run the runner itself as root, and never give its account unrestricted sudo.
+
+Protect release tags in GitHub so only authorized maintainers can create them. Keep production secrets out of runner configuration and logs. The application `.env` remains owned by `the-stand` and is not read by the runner account.
+
+### Manual update (fallback)
+
+Deploy only the exact commit that passed CI. For dev, use the successful `main` push's commit SHA:
+
+```bash
+sudo /opt/the-stand/deploy.sh main <40-character-tested-commit-sha>
 ```
+
+For production, use the release tag and the same commit SHA reported by its successful CI run:
+
+```bash
+sudo /opt/the-stand/deploy.sh release <version-tag> <40-character-tested-commit-sha>
+```
+
+The helper rejects invalid refs, a tag/SHA mismatch, a commit no longer reachable from `main`, and unexpected local changes. It performs backup (when configured), migration, build, service restart, and local health verification.
 
 ---
 
