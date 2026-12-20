@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installed root-owned as /opt/the-stand/deploy.sh on both app servers.
+# Installed root-owned as /usr/local/sbin/the-stand-deploy on both app servers.
 # The workflow checks this marker before invoking the helper.
 DEPLOY_SCRIPT_API=2
 readonly DEPLOY_SCRIPT_API

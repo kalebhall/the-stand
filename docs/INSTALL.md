@@ -857,18 +857,24 @@ Before enabling the self-hosted runners, an administrator must install the revie
   set -euo pipefail
   commit='REPLACE_WITH_REVIEWED_MERGE_COMMIT_SHA'
   sudo -u the-stand -H git -C /opt/the-stand/app fetch origin main
-  staging=$(sudo mktemp /opt/the-stand/.deploy-helper.XXXXXX)
+  staging=$(sudo mktemp /usr/local/sbin/.the-stand-deploy.XXXXXX)
   trap 'sudo rm -f -- "$staging"' EXIT
   sudo -u the-stand -H git -C /opt/the-stand/app show "${commit}:infra/scripts/deploy.sh" \
     | sudo tee "$staging" >/dev/null
   sudo bash -n "$staging"
   sudo grep -Fqx 'DEPLOY_SCRIPT_API=2' "$staging"
   sudo chmod 0755 "$staging"
-  sudo mv -T -- "$staging" /opt/the-stand/deploy.sh
+  sudo mv -T -- "$staging" /usr/local/sbin/the-stand-deploy
 )
 ```
 
-The workflow checks the helper API marker and fails closed if the old server-side deployment script is still installed. If a run fails at the helper check, rerun its failed job after the helper is upgraded. Configure one GitHub Actions runner on each server with labels `the-stand-dev` and `the-stand-production`; run each runner under its own unprivileged service account. Grant only that runner account permission to invoke the root-owned `/opt/the-stand/deploy.sh` helper. Never run the runner itself as root, and never give its account unrestricted sudo.
+The workflow checks the helper API marker and fails closed if the new helper is missing or outdated. If a run fails at the helper check, rerun its failed job after the helper is upgraded. Configure the runners with labels `the-stand-dev` and `the-stand-production`, using dedicated unprivileged service accounts. On an existing runner, stop the runner service before replacing the old sudo rule. Edit `/etc/sudoers.d/the-stand-deploy` using `sudo visudo -f /etc/sudoers.d/the-stand-deploy`. For a runner account named `gha-runner`, the rule is:
+
+```sudoers
+gha-runner ALL=(root) NOPASSWD: /usr/local/sbin/the-stand-deploy
+```
+
+Remove any grant for `/opt/the-stand/deploy.sh`; `/opt/the-stand` may be writable by the app account even if the script itself is root-owned. Before starting the runner, use `sudo -u gha-runner -H sudo -n -l` to verify only the new helper is granted. Never run the runner itself as root or give it unrestricted sudo.
 
 Protect release tags in GitHub so only authorized maintainers can create them. Keep production secrets out of runner configuration and logs. The application `.env` remains owned by `the-stand` and is not read by the runner account.
 
@@ -877,13 +883,13 @@ Protect release tags in GitHub so only authorized maintainers can create them. K
 Deploy only the exact commit that passed CI. For dev, use the successful `main` push's commit SHA:
 
 ```bash
-sudo /opt/the-stand/deploy.sh main <40-character-tested-commit-sha>
+sudo /usr/local/sbin/the-stand-deploy main <40-character-tested-commit-sha>
 ```
 
 For production, use the release tag and the same commit SHA reported by its successful CI run:
 
 ```bash
-sudo /opt/the-stand/deploy.sh release <version-tag> <40-character-tested-commit-sha>
+sudo /usr/local/sbin/the-stand-deploy release <version-tag> <40-character-tested-commit-sha>
 ```
 
 The helper rejects invalid refs, a tag/SHA mismatch, a commit no longer reachable from `main`, and unexpected local changes. It performs backup (when configured), migration, build, service restart, and local health verification.
