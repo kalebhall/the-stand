@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installed root-owned as /opt/the-stand/deploy.sh on both app servers.
+# Installed root-owned as /usr/local/sbin/the-stand-deploy on both app servers.
 # The workflow checks this marker before invoking the helper.
-DEPLOY_SCRIPT_API=1
+DEPLOY_SCRIPT_API=2
 readonly DEPLOY_SCRIPT_API
 
 APP_DIR=/opt/the-stand/app
@@ -90,8 +90,10 @@ systemctl restart the-stand
 systemctl restart the-stand-worker
 systemctl is-active --quiet the-stand || fail 'web service did not become active'
 systemctl is-active --quiet the-stand-worker || fail 'worker service did not become active'
-curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3000/health >/dev/null \
-  || fail 'health check failed after restart'
+# An active systemd service may not be listening yet. Retry connection
+# refusals and transient HTTP errors, but cap both retries and request time.
+curl --fail --silent --show-error --max-time 5 --retry 10 --retry-delay 2 --retry-max-time 25 --retry-connrefused http://127.0.0.1:3000/health >/dev/null \
+  || fail 'health check failed after restart; inspect the-stand service logs'
 
 marker="$APP_DIR/.deployed-${mode}-sha"
 printf '%s\n' "$target_sha" | as_app tee "$marker" >/dev/null
