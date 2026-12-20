@@ -12,9 +12,9 @@ export type PriesthoodOffice = 'DEACON' | 'TEACHER' | 'PRIEST' | 'ELDER' | 'HIGH
 
 export type MembershipOrdinanceActionRow = {
   id: string;
-  meetingId: string;
-  meetingDate: string;
-  meetingType: string;
+  meetingId: string | null;
+  meetingDate: string | null;
+  meetingType: string | null;
   memberName: string;
   actionType: MembershipOrdinanceActionType;
   priesthoodOffice?: PriesthoodOffice | null;
@@ -136,7 +136,7 @@ export function matchesMembershipOrdinanceFilters(
   today: string
 ): boolean {
   const query = filters.query?.trim().toLowerCase();
-  if (query && !`${action.memberName} ${action.responsibleLeader ?? ''} ${action.meetingType}`.toLowerCase().includes(query)) return false;
+  if (query && !`${action.memberName} ${action.responsibleLeader ?? ''} ${action.meetingType ?? ''}`.toLowerCase().includes(query)) return false;
   if (filters.actionType && filters.actionType !== 'all' && action.actionType !== filters.actionType) return false;
   if (filters.status && filters.status !== 'all' && action.status !== filters.status) return false;
   if (filters.group && filters.group !== 'all' && getMembershipOrdinanceGroup(action, today) !== filters.group) return false;

@@ -22,7 +22,7 @@ export function MembershipOrdinanceWorkspaceControls({ action, wardId }: Props) 
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(`/api/w/${encodeURIComponent(wardId)}/meetings/${action.meetingId}/membership-ordinances/${action.id}`, {
+      const response = await fetch(`/api/w/${encodeURIComponent(wardId)}/membership-ordinances/${action.id}`, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ status })

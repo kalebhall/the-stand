@@ -210,13 +210,12 @@ export function MeetingForm({
   const canSave = useMemo(() => Boolean(meetingDate && meetingType), [meetingDate, meetingType]);
   const membershipBusinessIndex = programItems.findIndex((item) => item.itemType === BUSINESS_ITEM_TYPE);
   const membershipSection =
-    mode === 'edit' && meetingId ? (
+    mode === 'edit' && meetingId && canManageMembership ? (
       <MembershipOrdinanceSection
         wardId={wardId}
         meetingId={meetingId}
         actions={membershipActions}
         canManage={canManageMembership}
-        canCreate={false}
         embedded
       />
     ) : null;
@@ -867,7 +866,7 @@ export function MeetingForm({
             </details>
           </article>
         ))}
-        {membershipSection && membershipBusinessIndex === -1 ? (
+        {mode === 'edit' && meetingId && membershipBusinessIndex === -1 ? (
           <WardBusinessSection
             wardId={wardId}
             meetingId={meetingId ?? ''}

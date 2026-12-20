@@ -338,7 +338,9 @@ export function WardBusinessSection({
   const meetingFormT = useTranslations('meetingForm');
   const offlineT = useTranslations('offline');
 
-  if (!lines.length && !membershipActions.length && !membershipSection && !includesStakeBusiness && !programNotes?.trim()) {
+  if (
+    !lines.length && !membershipActions.length && !membershipSection && !showCallingsWorkspaceLink && !includesStakeBusiness && !programNotes?.trim()
+  ) {
     return (
       <section className="rounded-lg border bg-card p-4">
         <h2 className="text-lg font-semibold">{sectionTitle ?? t('title')}</h2>
@@ -373,13 +375,15 @@ export function WardBusinessSection({
           </p>
         </div>
       ) : null}
-      {membershipSection ? (
+      {membershipSection || showCallingsWorkspaceLink ? (
         <div className="mb-3 space-y-2 border-t pt-3 text-sm">
-          <p>
-            <Link href="/membership-ordinances" className="font-medium underline underline-offset-4">
-              {membershipT('openWorkspace')}
-            </Link>
-          </p>
+          {membershipSection ? (
+            <p>
+              <Link href="/membership-ordinances" className="font-medium underline underline-offset-4">
+                {membershipT('openWorkspace')}
+              </Link>
+            </p>
+          ) : null}
           {showCallingsWorkspaceLink ? (
             <p>
               <Link href="/callings" className="font-medium underline underline-offset-4">

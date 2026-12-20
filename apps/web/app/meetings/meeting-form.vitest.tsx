@@ -350,6 +350,20 @@ describe('MeetingForm localization', () => {
     expect(calling).toHaveValue('Stake president calling');
   });
 
+  it('keeps the Callings link when the membership actions module is unavailable', () => {
+    const item = { itemType: 'WARD_AND_STAKE_BUSINESS', title: '', notes: '', topic: '', programNotes: '', hymnNumber: '', hymnTitle: '' };
+    render(
+      <NextIntlClientProvider locale="en-US" messages={MESSAGE_CATALOGS['en-US']}>
+        <MeetingForm wardId="ward-1" meetingId="meeting-1" mode="edit" initialProgramItems={[item]} canViewCallingsWorkspace />
+      </NextIntlClientProvider>
+    );
+    const businessDisclosure = screen.getByRole('heading', { name: /ward and stake business/i }).closest('article')?.querySelector('summary');
+    if (!businessDisclosure) throw new Error('business details disclosure is missing');
+    fireEvent.click(businessDisclosure);
+    expect(screen.getByRole('link', { name: 'Open Callings' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Open Membership and Ordinances' })).not.toBeInTheDocument();
+  });
+
   it('places the membership and ordinances workflow inside the Ward Business card', () => {
     const initialProgramItems = [
       { itemType: 'WARD_AND_STAKE_BUSINESS', title: '', notes: '', topic: '', programNotes: '', hymnNumber: '', hymnTitle: '' }

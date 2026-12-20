@@ -12,7 +12,8 @@ import { canManageMeetings, canUseInternalNotes, canViewCallings, canViewProgram
 import { isAnnouncementActiveForDate } from '@/src/announcements/types';
 import { pool } from '@/src/db/client';
 import { setDbContext } from '@/src/db/context';
-import { isWardModuleEnabled } from '@/src/modules/service';
+import { OPEN_MEMBERSHIP_ORDINANCES_FOR_MEETING } from '@/src/church-actions/membership-ordinance-queue';
+import { isWardModuleEnabled, isWardModuleEnabledInTransaction } from '@/src/modules/service';
 import type { IntroductionRoles, ProgramItemInput } from '@/src/meetings/types';
 import { computeProgramItemsRevision, type ProgramItemSourceRow } from '@/src/meetings/program-item-source';
 import { formatDateTimeForDisplay } from '@/src/meetings/date';
@@ -132,20 +133,17 @@ export default async function EditMeetingPage({ params }: { params: Promise<{ me
       [meetingId, session.activeWardId, meetingResult.rows[0].meeting_date]
     );
 
-    const membershipActionsResult = await client.query(
-      `SELECT a.id, a.member_name, a.action_type, a.priesthood_office, a.reason, a.details,
-              CASE WHEN a.meeting_id <> $1::uuid AND a.status = 'pending' THEN 'action_needed' ELSE a.status END AS status,
-              a.planned_date, a.interview_status, a.interview_date, a.interviewer_name, a.approval_confirmed, a.presenting_leader, a.performing_priesthood_holder, a.ordinance_date, a.baptism_date, a.confirmation_date, a.baptism_status, a.confirmation_status, a.responsible_leader, a.lcr_follow_up_status, a.lcr_updated_at,
-              m.meeting_date AS source_meeting_date, (a.meeting_id <> $1::uuid) AS carried_forward
-         FROM meeting_membership_ordinance a
-         JOIN meeting m ON m.id = a.meeting_id AND m.ward_id = a.ward_id
-        WHERE a.ward_id = $2::uuid
-          AND m.meeting_type NOT IN ('STAKE_CONFERENCE', 'GENERAL_CONFERENCE')
-          AND (SELECT meeting_type FROM meeting WHERE id = $1::uuid AND ward_id = $2::uuid) NOT IN ('STAKE_CONFERENCE', 'GENERAL_CONFERENCE')
-          AND (a.meeting_id = $1::uuid OR (m.meeting_date <= $3::date AND a.status <> 'completed'))
-        ORDER BY a.created_at ASC`,
-      [meetingId, session.activeWardId, meetingResult.rows[0].meeting_date]
-    );
+    const canManageMembership =
+      !['STAKE_CONFERENCE', 'GENERAL_CONFERENCE'].includes(meetingResult.rows[0].meeting_type) &&
+      (await isWardModuleEnabledInTransaction(client, session.activeWardId, 'membership-ordinances'));
+    const membershipActionsResult = canManageMembership
+      ? await client.query(
+          `SELECT a.id, a.member_name, a.action_type, a.priesthood_office, a.reason, a.details, a.status,
+                  a.planned_date, a.interview_status, a.interview_date, a.interviewer_name, a.approval_confirmed, a.presenting_leader, a.performing_priesthood_holder, a.ordinance_date, a.baptism_date, a.confirmation_date, a.baptism_status, a.confirmation_status, a.responsible_leader, a.lcr_follow_up_status, a.lcr_updated_at
+           ${OPEN_MEMBERSHIP_ORDINANCES_FOR_MEETING}`,
+          [meetingId, session.activeWardId]
+        )
+      : { rows: [] };
 
     const announcementsResult = await client.query(
       `SELECT title, body, start_date, end_date, is_permanent, include_in_stand
@@ -286,7 +284,7 @@ export default async function EditMeetingPage({ params }: { params: Promise<{ me
           businessLines={businessLines}
           canManageBusiness={true}
           membershipActions={membershipActions}
-          canManageMembership={true}
+          canManageMembership={canManageMembership}
           canViewCallingsWorkspace={callingsWorkspaceEnabled}
           standAnnouncements={standAnnouncements}
         />

@@ -625,7 +625,7 @@ export const meetingMembershipOrdinance = pgTable(
     wardId: uuid('ward_id')
       .notNull()
       .references(() => ward.id, { onDelete: 'cascade' }),
-    meetingId: uuid('meeting_id').notNull(),
+    meetingId: uuid('meeting_id'),
     memberName: text('member_name').notNull(),
     actionType: text('action_type').notNull(),
     priesthoodOffice: text('priesthood_office'),
@@ -660,11 +660,12 @@ export const meetingMembershipOrdinance = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
   },
   (table) => ({
+    // 0058 uses column-specific SET NULL (meeting_id), not expressible in Drizzle.
     meetingSameWardFk: foreignKey({
       name: 'meeting_membership_ordinance_meeting_same_ward_fk',
       columns: [table.wardId, table.meetingId],
       foreignColumns: [meeting.wardId, meeting.id]
-    }).onDelete('cascade')
+    })
   })
 );
 

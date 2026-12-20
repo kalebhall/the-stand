@@ -46,7 +46,7 @@
 
 ### Phase 4: Edit and meeting integration
 
-**Status:** Core ownership separation implemented. Membership/ordinance creation moved to `/membership-ordinances`; meeting editing passes `canCreate={false}` and retains contextual display. Private preparation fields remain excluded from print/public rendering.
+**Status:** Membership & Ordinances owns the ward action queue. Authorized users can create an action there or under Ward Business in Edit Meeting without assigning it to a meeting. Open actions appear in eligible meetings; completed actions stay in the workspace. Private preparation fields remain excluded from print/public rendering.
 
 - Remaining: preserve/verify action IDs and history during future edits; expand contextual links where useful.
 

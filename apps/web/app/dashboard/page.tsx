@@ -95,7 +95,6 @@ export default async function DashboardPage() {
                 COUNT(*) FILTER (WHERE a.action_type IN ('PRIESTHOOD_ORDINATION', 'PRIESTHOOD_ADVANCEMENT') AND (a.priesthood_office IS NULL OR a.approval_confirmed = FALSE))::int AS priesthood_preparation_count,
                 COUNT(*) FILTER (WHERE a.record_form_needed = TRUE AND a.official_system_follow_up_status IN ('not_started', 'in_progress'))::int AS official_record_handoff_count
            FROM meeting_membership_ordinance a
-           JOIN meeting m ON m.id = a.meeting_id AND m.ward_id = a.ward_id
           WHERE a.ward_id = $1::uuid
             AND (a.status != 'completed' OR a.lcr_follow_up_status = 'needed')`,
         [session.activeWardId]

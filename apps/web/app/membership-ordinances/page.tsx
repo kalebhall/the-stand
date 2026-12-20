@@ -31,9 +31,9 @@ type Translator = (key: string, values?: Record<string, string | number>) => str
 
 type ActionQueryRow = {
   id: string;
-  meeting_id: string;
-  meeting_date: string;
-  meeting_type: string;
+  meeting_id: string | null;
+  meeting_date: string | null;
+  meeting_type: string | null;
   member_name: string;
   action_type: MembershipOrdinanceActionRow['actionType'];
   priesthood_office: MembershipOrdinanceActionRow['priesthoodOffice'];
@@ -57,8 +57,6 @@ type ActionQueryRow = {
   official_system_follow_up_status: MembershipOrdinanceActionRow['officialSystemFollowUpStatus'];
   official_system_reference_url: string | null;
 };
-
-type MeetingOptionRow = { id: string; meeting_date: string; meeting_type: string };
 
 function displayDate(value: string | null, locale: string, noDateSet: string): string {
   if (!value) return noDateSet;
@@ -103,10 +101,12 @@ function ActionCard({
       </div>
 
       <div className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
-        <p>
-          <span className="font-medium text-foreground">{t('meeting')}</span> {displayDate(action.meetingDate, locale, t('noDateSet'))} ·{' '}
-          {t(`meetingType_${action.meetingType}`)}
-        </p>
+        {action.meetingType ? (
+          <p>
+            <span className="font-medium text-foreground">{t('meeting')}</span> {displayDate(action.meetingDate, locale, t('noDateSet'))} ·{' '}
+            {t(`meetingType_${action.meetingType}`)}
+          </p>
+        ) : null}
         <p>
           <span className="font-medium text-foreground">{t('planned')}</span> {displayDate(action.plannedDate, locale, t('noDateSet'))}
         </p>
@@ -137,9 +137,11 @@ function ActionCard({
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Link href={`/meetings/${action.meetingId}/edit`} className={cn(buttonVariants({ size: 'sm', variant: 'outline' }))}>
-          {t('openMeeting')}
-        </Link>
+        {action.meetingId ? (
+          <Link href={`/meetings/${action.meetingId}/edit`} className={cn(buttonVariants({ size: 'sm', variant: 'outline' }))}>
+            {t('openMeeting')}
+          </Link>
+        ) : null}
         <MembershipOrdinanceWorkspaceControls action={action} wardId={wardId} />
       </div>
     </article>
@@ -177,13 +179,9 @@ export default async function MembershipOrdinancesPage({
               a.certificate_or_form_delivered, a.official_system_follow_up_status,
               a.official_system_reference_url
          FROM meeting_membership_ordinance a
-         JOIN meeting m ON m.id = a.meeting_id AND m.ward_id = a.ward_id
+         LEFT JOIN meeting m ON m.id = a.meeting_id AND m.ward_id = a.ward_id
         WHERE a.ward_id = $1::uuid
         ORDER BY COALESCE(a.planned_date, m.meeting_date) ASC, a.created_at ASC`,
-      [session.activeWardId]
-    );
-    const meetingsResult = await client.query(
-      'SELECT id, meeting_date, meeting_type FROM meeting WHERE ward_id = $1::uuid ORDER BY meeting_date DESC',
       [session.activeWardId]
     );
     await client.query('COMMIT');
@@ -216,10 +214,6 @@ export default async function MembershipOrdinancesPage({
       certificateOrFormDelivered: row.certificate_or_form_delivered,
       officialSystemFollowUpStatus: row.official_system_follow_up_status,
       officialSystemReferenceUrl: row.official_system_reference_url
-    }));
-    const meetingOptions = (meetingsResult.rows as MeetingOptionRow[]).map((meeting) => ({
-      id: meeting.id,
-      label: `${displayDate(meeting.meeting_date, locale, t('noDateSet'))} · ${t(`meetingType_${meeting.meeting_type}`)}`
     }));
     const actions = allActions.filter((action) =>
       matchesMembershipOrdinanceFilters(
@@ -303,8 +297,6 @@ export default async function MembershipOrdinancesPage({
 
         <MembershipOrdinanceSection
           wardId={session.activeWardId}
-          meetingId=""
-          meetingOptions={meetingOptions}
           actions={[]}
           canManage
           createOnly
