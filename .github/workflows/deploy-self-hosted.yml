@@ -25,7 +25,7 @@ jobs:
       TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Require the versioned exact-ref deploy helper
-        run: grep -Fqx 'DEPLOY_SCRIPT_API=1' /opt/the-stand/deploy.sh
+        run: grep -Fqx 'DEPLOY_SCRIPT_API=2' /opt/the-stand/deploy.sh
       - name: Deploy the exact commit tested by CI
         run: sudo /opt/the-stand/deploy.sh main "$TARGET_SHA"
 
@@ -46,6 +46,6 @@ jobs:
       TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Require the versioned exact-ref deploy helper
-        run: grep -Fqx 'DEPLOY_SCRIPT_API=1' /opt/the-stand/deploy.sh
+        run: grep -Fqx 'DEPLOY_SCRIPT_API=2' /opt/the-stand/deploy.sh
       - name: Deploy the exact tag commit tested by CI
         run: sudo /opt/the-stand/deploy.sh release "$TARGET_TAG" "$TARGET_SHA"

@@ -848,16 +848,27 @@ For a manual update, use the tested commit/ref and follow the backup, migration,
 
 The repository deployment workflow is designed to deploy only after the matching CI run succeeds: pushes to `main` go to dev; version-tag pushes (`v...`) go to production. It passes the CI run's exact commit SHA (and exact release tag) to `infra/scripts/deploy.sh`. The helper validates that the tag resolves to that SHA, creates a backup when the backup script is installed, migrates and builds, restarts the web/worker services, and checks `/health`.
 
-Before enabling the self-hosted runners, an administrator must install the reviewed helper on **both** servers. After the helper change is merged to `main`, run on each server:
+The health check retries startup connection refusals and transient HTTP errors without accepting an unhealthy app. The deployment is not recorded as successful until `/health` responds successfully.
+
+Before enabling the self-hosted runners, an administrator must install the reviewed helper on **both** servers. After the helper change is merged to `main`, run on each server, replacing the placeholder with the reviewed merge commit SHA:
 
 ```bash
-sudo -u the-stand -H bash -lc 'cd /opt/the-stand/app && git fetch origin main && git show origin/main:infra/scripts/deploy.sh > /opt/the-stand/app/.deploy-helper.tmp'
-sudo install -o root -g root -m 0755 /opt/the-stand/app/.deploy-helper.tmp /opt/the-stand/deploy.sh
-sudo rm -f /opt/the-stand/app/.deploy-helper.tmp
-sudo grep -Fqx 'DEPLOY_SCRIPT_API=1' /opt/the-stand/deploy.sh
+(
+  set -euo pipefail
+  commit='REPLACE_WITH_REVIEWED_MERGE_COMMIT_SHA'
+  sudo -u the-stand -H git -C /opt/the-stand/app fetch origin main
+  staging=$(sudo mktemp /opt/the-stand/.deploy-helper.XXXXXX)
+  trap 'sudo rm -f -- "$staging"' EXIT
+  sudo -u the-stand -H git -C /opt/the-stand/app show "${commit}:infra/scripts/deploy.sh" \
+    | sudo tee "$staging" >/dev/null
+  sudo bash -n "$staging"
+  sudo grep -Fqx 'DEPLOY_SCRIPT_API=2' "$staging"
+  sudo chmod 0755 "$staging"
+  sudo mv -T -- "$staging" /opt/the-stand/deploy.sh
+)
 ```
 
-The workflow checks the helper API marker and fails closed if the old server-side deployment script is still installed. Configure one GitHub Actions runner on each server with labels `the-stand-dev` and `the-stand-production`; run each runner under its own unprivileged service account. Grant only that runner account permission to invoke the root-owned `/opt/the-stand/deploy.sh` helper. Never run the runner itself as root, and never give its account unrestricted sudo.
+The workflow checks the helper API marker and fails closed if the old server-side deployment script is still installed. If a run fails at the helper check, rerun its failed job after the helper is upgraded. Configure one GitHub Actions runner on each server with labels `the-stand-dev` and `the-stand-production`; run each runner under its own unprivileged service account. Grant only that runner account permission to invoke the root-owned `/opt/the-stand/deploy.sh` helper. Never run the runner itself as root, and never give its account unrestricted sudo.
 
 Protect release tags in GitHub so only authorized maintainers can create them. Keep production secrets out of runner configuration and logs. The application `.env` remains owned by `the-stand` and is not read by the runner account.
 
