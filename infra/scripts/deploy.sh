@@ -7,7 +7,7 @@ DEPLOY_SCRIPT_API=2
 readonly DEPLOY_SCRIPT_API
 
 APP_DIR=/opt/the-stand/app
-LOCK_FILE=/run/lock/the-stand-deploy.lock
+LOCK_FILE=/run/the-stand-deploy/deploy.lock
 
 usage() {
   cat >&2 <<'EOF'
@@ -47,7 +47,7 @@ case "$mode" in
   *) usage ;;
 esac
 
-install -d -o root -g root -m 0755 /run/lock
+install -d -o root -g root -m 0755 "${LOCK_FILE%/*}"
 exec 9>"$LOCK_FILE"
 flock -n 9 || fail 'another deployment is running'
 
@@ -62,14 +62,15 @@ if [[ "$mode" == main ]]; then
   [[ "$target_sha" == "$main_sha" ]] \
     || fail 'origin/main has advanced since this CI run; refusing to deploy a stale commit'
 else
-  # Avoid rolling production back if an older tag's CI run finishes late.
-  as_app git -C "$APP_DIR" fetch --tags origin
-  latest_tag=$(as_app git -C "$APP_DIR" tag --list 'v[0-9]*' --sort=-version:refname | awk 'NR == 1 { print; exit }')
-  [[ "$target_tag" == "$latest_tag" ]] \
-    || fail "release $target_tag is not the newest version tag ($latest_tag); refusing stale deployment"
   resolved_sha=$(as_app git -C "$APP_DIR" rev-parse "refs/tags/${target_tag}^{commit}")
   [[ "$resolved_sha" == "$target_sha" ]] \
     || fail "tag $target_tag resolves to a different commit than the one tested by CI"
+  as_app git -C "$APP_DIR" fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+  as_app git -C "$APP_DIR" merge-base --is-ancestor "$target_sha" refs/remotes/origin/main \
+    || fail 'release commit is not on main'
+  as_app git -C "$APP_DIR" merge-base --is-ancestor HEAD "$target_sha" \
+    || fail 'release would move production backwards or to a divergent commit'
+  [[ -x /usr/local/bin/the-stand-backup.sh ]] || fail 'production backup helper is missing'
 fi
 
 status=$(as_app git -C "$APP_DIR" status --porcelain --untracked-files=all -- . \
