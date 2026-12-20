@@ -10,6 +10,8 @@ const messages = MESSAGE_CATALOGS.es;
 
 import { MembershipOrdinanceSection, type MembershipOrdinanceAction } from './MembershipOrdinanceSection';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
 describe('MembershipOrdinanceSection localization', () => {
   afterEach(() => cleanup());
 
@@ -21,8 +23,8 @@ describe('MembershipOrdinanceSection localization', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Membresía y ordenanzas' })).toBeVisible();
-    expect(screen.getByText('Agregar acción')).toBeVisible();
-    fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: 'ATTENDANCE_LCR_HANDOFF' } });
+    expect(screen.getByRole('button', { name: 'Agregar acción' })).toBeVisible();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Acción' }), { target: { value: 'ATTENDANCE_LCR_HANDOFF' } });
     expect(
       screen.getByText(
         'The Stand no almacena la asistencia oficial. Registra la asistencia en las herramientas de la Iglesia después de la reunión.'
@@ -41,7 +43,7 @@ describe('MembershipOrdinanceSection localization', () => {
       </NextIntlClientProvider>
     );
 
-    fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: 'PRIESTHOOD_ORDINATION' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Acción' }), { target: { value: 'PRIESTHOOD_ORDINATION' } });
     expect(screen.getByText('Oficio del sacerdocio')).toBeVisible();
     expect(screen.getByRole('option', { name: 'Diácono' })).toBeVisible();
     expect(screen.getByText('Aprobación confirmada')).toBeVisible();
@@ -86,6 +88,39 @@ describe('MembershipOrdinanceSection localization', () => {
     statusButtons.forEach((button) => expect(button).toHaveProperty('type', 'button'));
   });
 
+  it.each([
+    { status: 'action_needed', button: 'Mark completed', transition: 'completed', context: {} },
+    { status: 'pending', button: 'Mark announced', transition: 'announced', context: { announcementMeetingId: 'current-meeting' } }
+  ] as const)('sends $transition to the ward action endpoint', ({ status, button, transition, context }) => {
+    const fetchAction = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetchAction);
+    try {
+      const action = {
+        id: 'action-1',
+        member_name: 'Example Member',
+        action_type: 'WELCOME_NEW_MEMBER',
+        reason: null,
+        details: null,
+        status
+      } satisfies MembershipOrdinanceAction;
+      render(
+        <NextIntlClientProvider locale="en-US" messages={MESSAGE_CATALOGS['en-US']}>
+          <MembershipOrdinanceSection wardId="ward-1" meetingId="current-meeting" actions={[action]} canManage canCreate={false} embedded />
+        </NextIntlClientProvider>
+      );
+
+      if (status === 'pending') expect(screen.queryByRole('button', { name: 'Mark completed' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      expect(fetchAction).toHaveBeenCalledExactlyOnceWith('/api/w/ward-1/membership-ordinances/action-1', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ status: transition, ...context })
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does not render raw API errors when the error code is missing or unknown', async () => {
     vi.stubGlobal(
       'fetch',
@@ -100,6 +135,7 @@ describe('MembershipOrdinanceSection localization', () => {
     fireEvent.change(screen.getAllByPlaceholderText('Nombre')[0], { target: { value: 'Ana Pérez' } });
     fireEvent.click(screen.getByRole('button', { name: 'Agregar acción' }));
     expect(await screen.findByText('No se pudo agregar la acción de membresía u ordenanza.')).toBeVisible();
+    expect(fetch).toHaveBeenCalledWith('/api/w/ward-1/membership-ordinances', expect.objectContaining({ method: 'POST' }));
     expect(screen.queryByText('Raw server error')).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });

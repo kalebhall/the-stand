@@ -14,14 +14,14 @@ flowchart LR
   A2["root:other<br/>2 files"]
   A3["root:tooling<br/>7 files"]
   A4["web:announcements<br/>2 files"]
-  A5["web:api<br/>146 files"]
+  A5["web:api<br/>150 files"]
   A6["web:app<br/>154 files"]
   A7["web:audit<br/>2 files"]
   A8["web:auth<br/>14 files"]
   A9["web:bootstrap.mjs<br/>1 files"]
   A10["web:calendar<br/>4 files"]
   A11["web:callings<br/>7 files"]
-  A12["web:church-actions<br/>11 files"]
+  A12["web:church-actions<br/>12 files"]
   A13["web:conducting<br/>3 files"]
   A14["web:config<br/>19 files"]
   A15["web:dashboard<br/>4 files"]
@@ -81,8 +81,10 @@ flowchart LR
   A29 -->|6| A16
   A8 -->|5| A27
   A17 -->|5| A21
+  A5 -->|4| A12
   A5 -->|4| A21
   A6 -->|4| A11
+  A6 -->|4| A12
   A17 -->|4| A8
   A17 -->|4| A26
   A27 -->|4| A13
@@ -90,12 +92,10 @@ flowchart LR
   A31 -->|4| A8
   A38 -->|4| A24
   A38 -->|4| A26
-  A5 -->|3| A12
   A6 -->|3| A23
   A6 -->|3| A30
   A5 -->|2| A4
   A6 -->|2| A4
-  A6 -->|2| A12
   A6 -->|2| A24
   A6 -->|2| A32
   A6 -->|2| A33
@@ -173,14 +173,14 @@ flowchart LR
 | `root:other` | 2 |
 | `root:tooling` | 7 |
 | `web:announcements` | 2 |
-| `web:api` | 146 |
+| `web:api` | 150 |
 | `web:app` | 154 |
 | `web:audit` | 2 |
 | `web:auth` | 14 |
 | `web:bootstrap.mjs` | 1 |
 | `web:calendar` | 4 |
 | `web:callings` | 7 |
-| `web:church-actions` | 11 |
+| `web:church-actions` | 12 |
 | `web:conducting` | 3 |
 | `web:config` | 19 |
 | `web:dashboard` | 4 |
@@ -223,8 +223,8 @@ flowchart LR
 | `web:app` | `web:db` | 64 |
 | `web:notifications` | `web:notifications` | 63 |
 | `web:api` | `web:modules` | 61 |
+| `web:api` | `web:api` | 51 |
 | `web:api` | `web:notifications` | 48 |
-| `web:api` | `web:api` | 47 |
 | `web:ui` | `web:ui` | 34 |
 | `web:app` | `web:modules` | 33 |
 | `web:api` | `web:audit` | 32 |
@@ -261,8 +261,10 @@ flowchart LR
 | `web:notifications` | `web:db` | 6 |
 | `web:auth` | `web:modules` | 5 |
 | `web:document-designer` | `web:i18n` | 5 |
+| `web:api` | `web:church-actions` | 4 |
 | `web:api` | `web:i18n` | 4 |
 | `web:app` | `web:callings` | 4 |
+| `web:app` | `web:church-actions` | 4 |
 | `web:callings` | `web:callings` | 4 |
 | `web:db` | `web:db` | 4 |
 | `web:document-designer` | `web:auth` | 4 |
@@ -272,7 +274,6 @@ flowchart LR
 | `web:platform` | `web:auth` | 4 |
 | `web:ui` | `web:lib` | 4 |
 | `web:ui` | `web:meetings` | 4 |
-| `web:api` | `web:church-actions` | 3 |
 | `web:app` | `web:leadership` | 3 |
 | `web:app` | `web:offline` | 3 |
 | `web:calendar` | `web:calendar` | 3 |
@@ -280,7 +281,6 @@ flowchart LR
 | `web:maintenance` | `web:maintenance` | 3 |
 | `web:api` | `web:announcements` | 2 |
 | `web:app` | `web:announcements` | 2 |
-| `web:app` | `web:church-actions` | 2 |
 | `web:app` | `web:lib` | 2 |
 | `web:app` | `web:programs` | 2 |
 | `web:app` | `web:reports` | 2 |
@@ -370,10 +370,10 @@ flowchart LR
 | `web:ui` | `next-intl` | 25 |
 | `web:app` | `vitest` | 24 |
 | `web:notifications` | `vitest` | 20 |
-| `web:ui` | `next` | 18 |
+| `web:ui` | `next` | 19 |
+| `web:api` | `zod` | 17 |
 | `web:app` | `@testing-library/react` | 17 |
 | `web:db` | `Node.js` | 17 |
-| `web:api` | `zod` | 16 |
 | `root:tooling` | `Node.js` | 14 |
 | `web:notifications` | `pg` | 14 |
 | `web:db` | `vitest` | 13 |
@@ -592,10 +592,10 @@ flowchart LR
 | `apps/web/app/api/w/[wardId]/meetings/[meetingId]/business/[lineId]/route.ts` | `web:api` | 5 | 1 |
 | `apps/web/app/api/w/[wardId]/meetings/[meetingId]/complete/route.ts` | `web:api` | 9 | 1 |
 | `apps/web/app/api/w/[wardId]/meetings/[meetingId]/complete/route.vitest.ts` | `web:api` | 1 | 1 |
-| `apps/web/app/api/w/[wardId]/meetings/[meetingId]/membership-ordinances/[actionId]/route.ts` | `web:api` | 10 | 1 |
+| `apps/web/app/api/w/[wardId]/meetings/[meetingId]/membership-ordinances/[actionId]/route.ts` | `web:api` | 1 | 0 |
 | `apps/web/app/api/w/[wardId]/meetings/[meetingId]/membership-ordinances/[actionId]/route.vitest.ts` | `web:api` | 1 | 1 |
-| `apps/web/app/api/w/[wardId]/meetings/[meetingId]/membership-ordinances/route.ts` | `web:api` | 6 | 1 |
-| `apps/web/app/api/w/[wardId]/meetings/[meetingId]/offline-snapshot/route.ts` | `web:api` | 8 | 1 |
+| `apps/web/app/api/w/[wardId]/meetings/[meetingId]/membership-ordinances/route.ts` | `web:api` | 1 | 0 |
+| `apps/web/app/api/w/[wardId]/meetings/[meetingId]/offline-snapshot/route.ts` | `web:api` | 9 | 1 |
 | `apps/web/app/api/w/[wardId]/meetings/[meetingId]/offline-snapshot/route.vitest.ts` | `web:api` | 1 | 1 |
 | `apps/web/app/api/w/[wardId]/meetings/[meetingId]/offline-sync/route.ts` | `web:api` | 5 | 2 |
 | `apps/web/app/api/w/[wardId]/meetings/[meetingId]/program-design/pdf/route.ts` | `web:api` | 10 | 1 |
@@ -623,6 +623,10 @@ flowchart LR
 | `apps/web/app/api/w/[wardId]/members/[memberId]/route.ts` | `web:api` | 6 | 1 |
 | `apps/web/app/api/w/[wardId]/members/route.ts` | `web:api` | 6 | 1 |
 | `apps/web/app/api/w/[wardId]/members/route.vitest.ts` | `web:api` | 1 | 1 |
+| `apps/web/app/api/w/[wardId]/membership-ordinances/[actionId]/route.ts` | `web:api` | 1 | 0 |
+| `apps/web/app/api/w/[wardId]/membership-ordinances/create-action.ts` | `web:api` | 6 | 1 |
+| `apps/web/app/api/w/[wardId]/membership-ordinances/mutate-action.ts` | `web:api` | 10 | 2 |
+| `apps/web/app/api/w/[wardId]/membership-ordinances/route.ts` | `web:api` | 1 | 0 |
 | `apps/web/app/api/w/[wardId]/module-settings/route.ts` | `web:api` | 5 | 1 |
 | `apps/web/app/api/w/[wardId]/notes/[noteId]/route.ts` | `web:api` | 8 | 2 |
 | `apps/web/app/api/w/[wardId]/notes/route.ts` | `web:api` | 9 | 2 |
@@ -679,7 +683,7 @@ flowchart LR
 | `apps/web/app/logout/page.tsx` | `web:app` | 1 | 0 |
 | `apps/web/app/manual/page.tsx` | `web:app` | 3 | 2 |
 | `apps/web/app/media/[publicToken]/route.ts` | `web:app` | 3 | 1 |
-| `apps/web/app/meetings/[meetingId]/edit/page.tsx` | `web:app` | 15 | 3 |
+| `apps/web/app/meetings/[meetingId]/edit/page.tsx` | `web:app` | 16 | 3 |
 | `apps/web/app/meetings/[meetingId]/print/page.tsx` | `web:app` | 14 | 2 |
 | `apps/web/app/meetings/[meetingId]/public-preview/page.tsx` | `web:app` | 1 | 0 |
 | `apps/web/app/meetings/delete-meeting-button.tsx` | `web:app` | 1 | 3 |
@@ -772,7 +776,7 @@ flowchart LR
 | `apps/web/app/stand/[meetingId]/offline/offline-stand-page.tsx` | `web:app` | 3 | 4 |
 | `apps/web/app/stand/[meetingId]/offline/offline-stand-page.vitest.tsx` | `web:app` | 2 | 4 |
 | `apps/web/app/stand/[meetingId]/offline/page.tsx` | `web:app` | 1 | 0 |
-| `apps/web/app/stand/[meetingId]/page.tsx` | `web:app` | 15 | 3 |
+| `apps/web/app/stand/[meetingId]/page.tsx` | `web:app` | 16 | 3 |
 | `apps/web/app/support/access-requests/page.tsx` | `web:app` | 5 | 4 |
 | `apps/web/app/support/audit-log/AuditLogViewer.tsx` | `web:app` | 1 | 2 |
 | `apps/web/app/support/audit-log/page.tsx` | `web:app` | 7 | 3 |
@@ -802,7 +806,7 @@ flowchart LR
 | `apps/web/components/HymnAutocomplete.vitest.tsx` | `web:ui` | 2 | 4 |
 | `apps/web/components/InternalNotesPanel.tsx` | `web:ui` | 3 | 2 |
 | `apps/web/components/InternalNotesPanel.vitest.tsx` | `web:ui` | 2 | 4 |
-| `apps/web/components/MembershipOrdinanceSection.tsx` | `web:ui` | 3 | 3 |
+| `apps/web/components/MembershipOrdinanceSection.tsx` | `web:ui` | 3 | 4 |
 | `apps/web/components/MembershipOrdinanceSection.vitest.tsx` | `web:ui` | 2 | 4 |
 | `apps/web/components/StandardCallingsManager.tsx` | `web:ui` | 1 | 3 |
 | `apps/web/components/WardBusinessSection.tsx` | `web:ui` | 3 | 4 |
@@ -888,6 +892,7 @@ flowchart LR
 | `apps/web/src/church-actions/follow-up-reminder-runner.mjs` | `web:church-actions` | 1 | 1 |
 | `apps/web/src/church-actions/membership-ordinance-follow-up-persistence.ts` | `web:church-actions` | 0 | 1 |
 | `apps/web/src/church-actions/membership-ordinance-follow-up-persistence.vitest.ts` | `web:church-actions` | 1 | 1 |
+| `apps/web/src/church-actions/membership-ordinance-queue.ts` | `web:church-actions` | 0 | 0 |
 | `apps/web/src/church-actions/membership-ordinance.ts` | `web:church-actions` | 0 | 0 |
 | `apps/web/src/church-actions/membership-ordinance.vitest.ts` | `web:church-actions` | 1 | 1 |
 | `apps/web/src/church-actions/types.ts` | `web:church-actions` | 0 | 0 |

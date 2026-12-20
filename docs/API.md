@@ -133,6 +133,13 @@ All ward routes follow pattern:
 
 WardId must match active ward in session.
 
+### Membership and ordinance actions
+
+- `POST /api/w/{wardId}/membership-ordinances` creates a ward action, with no meeting required. The payload includes `memberName`, `actionType`, and any applicable scheduling or follow-up fields.
+- `PATCH /api/w/{wardId}/membership-ordinances/{actionId}` updates the same ward action from a meeting or the workspace. `status: "announced"` can include `announcementMeetingId` as optional audit context; the API checks that the meeting is eligible and in the same ward. Other transitions do not need a meeting.
+- `DELETE /api/w/{wardId}/membership-ordinances/{actionId}` removes a ward action. Deleting a meeting does not remove the ward action.
+- These routes require the Membership & Ordinances module and existing meeting-management permission. Legacy meeting-scoped endpoints remain available using the original meeting reference. Offline snapshots are read-only for membership actions.
+
 ---
 
 GET /api/w/{wardId}/dashboard

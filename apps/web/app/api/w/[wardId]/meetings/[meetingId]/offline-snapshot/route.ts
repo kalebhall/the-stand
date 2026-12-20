@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { auth } from '@/src/auth/auth';
 import { canUseInternalNotes, canViewMeetings } from '@/src/auth/roles';
+import { OPEN_MEMBERSHIP_ORDINANCES_FOR_MEETING } from '@/src/church-actions/membership-ordinance-queue';
 import { pool } from '@/src/db/client';
 import { setDbContext } from '@/src/db/context';
 import { isWardModuleEnabledInTransaction } from '@/src/modules/service';
@@ -86,18 +87,10 @@ export async function GET(_: Request, context: { params: Promise<{ wardId: strin
     );
     const membershipActions = membershipOrdinancesEnabled
       ? await client.query(
-          `SELECT a.id, a.member_name, a.action_type, a.priesthood_office,
-              CASE WHEN a.meeting_id <> $1::uuid AND a.status = 'pending' THEN 'action_needed' ELSE a.status END AS status,
-              a.planned_date, a.interview_status, a.baptism_date, a.confirmation_date, a.baptism_status, a.confirmation_status, a.responsible_leader, a.lcr_follow_up_status,
-              (a.meeting_id <> $1::uuid) AS carried_forward
-         FROM meeting_membership_ordinance a
-         JOIN meeting source_meeting ON source_meeting.id = a.meeting_id AND source_meeting.ward_id = a.ward_id
-        WHERE a.ward_id = $2::uuid
-          AND source_meeting.meeting_type NOT IN ('STAKE_CONFERENCE', 'GENERAL_CONFERENCE')
-          AND EXISTS (SELECT 1 FROM meeting route_meeting WHERE route_meeting.id = $1::uuid AND route_meeting.ward_id = $2::uuid AND route_meeting.meeting_type NOT IN ('STAKE_CONFERENCE', 'GENERAL_CONFERENCE'))
-          AND (a.meeting_id = $1::uuid OR (source_meeting.meeting_date <= $3::date AND a.status <> 'completed'))
-        ORDER BY a.created_at ASC`,
-          [meetingId, wardId, meeting.rows[0].meeting_date]
+          `SELECT a.id, a.member_name, a.action_type, a.priesthood_office, a.status,
+                  a.planned_date, a.interview_status, a.baptism_date, a.confirmation_date, a.baptism_status, a.confirmation_status, a.responsible_leader, a.lcr_follow_up_status
+           ${OPEN_MEMBERSHIP_ORDINANCES_FOR_MEETING}`,
+          [meetingId, wardId]
         )
       : { rows: [] };
     const technology = technologyEnabled
@@ -205,7 +198,7 @@ export async function GET(_: Request, context: { params: Promise<{ wardId: strin
         confirmationStatus: action.confirmation_status,
         responsibleLeader: action.responsible_leader,
         lcrFollowUpStatus: action.lcr_follow_up_status,
-        carriedForward: action.carried_forward ?? false
+        carriedForward: false
       })),
       technology: technology.rows[0]
         ? {

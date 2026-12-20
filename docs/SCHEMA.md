@@ -6,6 +6,12 @@ Row Level Security (RLS) enforcement requirements.
 
 PostgreSQL 15+ required.
 
+### Ward membership and ordinance queue
+
+`0058_ward_membership_ordinance_queue.sql` keeps existing action IDs, statuses, and links from follow-ups. `meeting_membership_ordinance.ward_id` remains required and RLS remains in force. `meeting_id` is optional legacy history: its composite same-ward foreign key clears only `meeting_id` when a meeting is deleted. Open actions appear in eligible meetings regardless of origin or meeting date; completed actions remain in the Membership & Ordinances workspace. Announcing in Edit Meeting records the current meeting in the audit event, not as an owner.
+
+Deploy the migration with the updated application. Once standalone actions exist, rolling back to an older binary would hide them from older meeting-dependent views. Prefer a forward fix; do not restore the old `NOT NULL` or cascade-delete constraint on live data.
+
 ====================================================================
 GLOBAL DESIGN PRINCIPLES
 ====================================================================

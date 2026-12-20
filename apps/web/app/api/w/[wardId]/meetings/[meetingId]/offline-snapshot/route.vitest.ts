@@ -112,7 +112,9 @@ describe('GET /api/w/[wardId]/meetings/[meetingId]/offline-snapshot membership t
     )?.[0] as string | undefined;
     expect(membershipQuery).toBeDefined();
     expect(membershipQuery).not.toContain('a.details');
-    expect(membershipQuery).toContain('route_meeting.ward_id = $2::uuid');
+    expect(membershipQuery).toContain('route_meeting.ward_id = a.ward_id');
+    expect(membershipQuery).toContain("a.ward_id = $2::uuid AND a.status <> 'completed'");
+    expect(membershipQuery).not.toContain('a.meeting_id');
     const businessQuery = queryMock.mock.calls.find(
       ([sql]) => typeof sql === 'string' && sql.includes('FROM meeting_business_line b') && sql.includes('JOIN meeting source_meeting')
     )?.[0] as string | undefined;

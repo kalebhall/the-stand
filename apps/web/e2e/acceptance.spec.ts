@@ -341,6 +341,101 @@ test('meeting create publish and print flow works', async ({ page }) => {
   }
 });
 
+test('Edit Meeting can announce and complete a ward action without a parent meeting', async ({ page }) => {
+  await login(page, 'ward-admin@example.test', 'WardAdminPassword123456789012');
+  const memberName = 'E2E Ward Membership Action';
+  const sourceEndpoint = `/api/w/${WARD_A}/membership-ordinances`;
+  await page.goto(`/meetings/${PUBLISHED_MEETING}/edit`);
+  const addAction = page.locator('summary:visible').filter({ hasText: /^Add action$/ });
+  await addAction.click();
+  const editor = addAction.locator('..');
+  await editor.getByLabel('Member', { exact: true }).fill(memberName);
+  const created = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === sourceEndpoint && response.request().method() === 'POST'
+  );
+  await editor.getByRole('button', { name: 'Add action' }).click();
+  const result = await created;
+  expect(result.status()).toBe(201);
+  const { action: createdAction } = (await result.json()) as { action: { id: string } };
+  const { id } = createdAction;
+  const actionEndpoint = `${sourceEndpoint}/${id}`;
+  const action = page.getByRole('listitem').filter({ has: page.getByText(memberName, { exact: true }) });
+
+  try {
+    const crossWard = await apiRequest(page, `/api/w/${WARD_B}/membership-ordinances/${id}`, 'PATCH', { status: 'announced' });
+    expect(crossWard.status).toBe(403);
+    await page.goto(`/meetings/${PUBLISHED_MEETING}/edit`);
+    await expect(action.getByText('Pending', { exact: true })).toBeVisible();
+    await page.goto(`/meetings/${PUBLISHED_MEETING_WITHOUT_SAFE_SNAPSHOT}/edit`);
+    await expect(action.getByText('Pending', { exact: true })).toBeVisible();
+    const snapshotEndpoint = `/api/w/${WARD_A}/meetings/${PUBLISHED_MEETING_WITHOUT_SAFE_SNAPSHOT}/offline-snapshot`;
+    const snapshot = await apiRequest(page, snapshotEndpoint, 'GET');
+    expect(snapshot.status).toBe(200);
+    expect(snapshot.body?.membershipActions).toContainEqual(expect.objectContaining({ id, status: 'pending' }));
+    await expect(action.getByRole('button', { name: 'Mark completed' })).toHaveCount(0);
+    for (const name of ['Mark announced', 'Mark completed']) {
+      const update = page.waitForResponse(
+        (response) => new URL(response.url()).pathname.endsWith(`/membership-ordinances/${id}`) && response.request().method() === 'PATCH'
+      );
+      await action.getByRole('button', { name }).click();
+      const response = await update;
+      expect(response.status()).toBe(200);
+      expect(new URL(response.url()).pathname).toBe(actionEndpoint);
+    }
+    await expect(action).toHaveCount(0);
+    const refreshedSnapshot = await apiRequest(page, snapshotEndpoint, 'GET');
+    expect(refreshedSnapshot.status).toBe(200);
+    expect(refreshedSnapshot.body?.membershipActions).not.toContainEqual(expect.objectContaining({ id }));
+
+    await page.goto(`/meetings/${PUBLISHED_MEETING}/edit`);
+    await expect(action).toHaveCount(0);
+    await page.goto('/membership-ordinances');
+    const historyCard = page.locator('article').filter({ has: page.getByRole('heading', { name: memberName }) });
+    await expect(historyCard.getByText('Completed', { exact: true })).toBeVisible();
+  } finally {
+    const cleanup = await apiRequest(page, actionEndpoint, 'DELETE');
+    expect(cleanup.status).toBe(200);
+  }
+});
+
+test('a ward membership action survives deletion of its original meeting', async ({ page }) => {
+  await login(page, 'ward-admin@example.test', 'WardAdminPassword123456789012');
+  const meetingCollection = `/api/w/${WARD_A}/meetings`;
+  const createdMeeting = await apiRequest(page, meetingCollection, 'POST', {
+    meetingDate: '2040-05-06',
+    meetingType: 'SACRAMENT',
+    programItems: [{ itemType: 'INTRODUCTION', title: 'Welcome' }, { itemType: 'ANNOUNCEMENT', title: 'Announcements' }]
+  });
+  expect(createdMeeting.status, JSON.stringify(createdMeeting.body)).toBe(201);
+  const meetingEndpoint = `${meetingCollection}/${createdMeeting.body?.id}`;
+  const memberName = 'E2E Surviving Ward Action';
+  let actionEndpoint: string | undefined;
+  let meetingDeleted = false;
+  try {
+    const legacyEndpoint = `${meetingEndpoint}/membership-ordinances`;
+    const result = await apiRequest(page, legacyEndpoint, 'POST', { memberName, actionType: 'WELCOME_NEW_MEMBER' });
+    expect(result.status).toBe(201);
+    const { id } = result.body!.action as { id: string };
+    actionEndpoint = `/api/w/${WARD_A}/membership-ordinances/${id}`;
+    const announced = await apiRequest(page, `${legacyEndpoint}/${id}`, 'PATCH', { status: 'announced' });
+    expect(announced.status).toBe(200);
+
+    // A future-dated original meeting does not stop another meeting showing the action.
+    await page.goto(`/meetings/${PUBLISHED_MEETING}/edit`);
+    await expect(page.getByRole('listitem').filter({ hasText: memberName })).toBeVisible();
+    const deleted = await apiRequest(page, meetingEndpoint, 'DELETE');
+    expect(deleted.status).toBe(200);
+    meetingDeleted = true;
+    await page.goto('/membership-ordinances');
+    const card = page.locator('article').filter({ has: page.getByRole('heading', { name: memberName }) });
+    await expect(card.getByRole('button', { name: 'Mark completed' })).toBeVisible();
+    await expect(card.getByRole('link', { name: 'Open meeting' })).toHaveCount(0);
+  } finally {
+    if (actionEndpoint) expect((await apiRequest(page, actionEndpoint, 'DELETE')).status).toBe(200);
+    if (!meetingDeleted) await apiRequest(page, meetingEndpoint, 'DELETE');
+  }
+});
+
 test('stand view renders formatted sustain/release text', async ({ page }) => {
   await login(page, 'ward-admin@example.test', 'WardAdminPassword123456789012');
   await page.goto(`/stand/${PUBLISHED_MEETING}`);
