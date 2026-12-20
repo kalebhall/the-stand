@@ -846,11 +846,11 @@ For a manual update, use the tested commit/ref and follow the backup, migration,
 
 ### GitHub Actions deployment
 
-The repository deployment workflow is designed to deploy only after the matching CI run succeeds: pushes to `main` go to dev; version-tag pushes (`v...`) go to production. It passes the CI run's exact commit SHA (and exact release tag) to `infra/scripts/deploy.sh`. The helper validates that the tag resolves to that SHA, creates a backup when the backup script is installed, migrates and builds, restarts the web/worker services, and checks `/health`.
+Successful `main` push CI deploys to dev. On production, a systemd timer checks GitHub for the latest published stable release every five minutes. A tag push alone, draft, or prerelease does not deploy. The gate requires successful CI for the exact version tag and commit, even if publication happens before CI completes. The helper validates the tag/SHA and ancestry, requires a production backup helper, migrates and builds, restarts the web/worker services, and checks `/health`.
 
 The health check retries startup connection refusals and transient HTTP errors without accepting an unhealthy app. The deployment is not recorded as successful until `/health` responds successfully.
 
-Before enabling the self-hosted runners, an administrator must install the reviewed helper on **both** servers. After the helper change is merged to `main`, run on each server, replacing the placeholder with the reviewed merge commit SHA:
+Before enabling deployment, an administrator must install the reviewed helper on the target server. After the helper change is merged to `main`, run on the server, replacing the placeholder with the reviewed merge commit SHA:
 
 ```bash
 (
@@ -868,7 +868,7 @@ Before enabling the self-hosted runners, an administrator must install the revie
 )
 ```
 
-The workflow checks the helper API marker and fails closed if the new helper is missing or outdated. If a run fails at the helper check, rerun its failed job after the helper is upgraded. Configure the runners with labels `the-stand-dev` and `the-stand-production`, using dedicated unprivileged service accounts. On an existing runner, stop the runner service before replacing the old sudo rule. Edit `/etc/sudoers.d/the-stand-deploy` using `sudo visudo -f /etc/sudoers.d/the-stand-deploy`. For a runner account named `gha-runner`, the rule is:
+The dev workflow checks the helper API marker and fails closed if the new helper is missing or outdated. If a run fails at the helper check, rerun its failed job after the helper is upgraded. Configure the dev runner with label `the-stand-dev` using a dedicated unprivileged service account. On an existing runner, stop the runner service before replacing the old sudo rule. Edit `/etc/sudoers.d/the-stand-deploy` using `sudo visudo -f /etc/sudoers.d/the-stand-deploy`. For a runner account named `gha-runner`, the rule is:
 
 ```sudoers
 gha-runner ALL=(root) NOPASSWD: /usr/local/sbin/the-stand-deploy
@@ -877,6 +877,19 @@ gha-runner ALL=(root) NOPASSWD: /usr/local/sbin/the-stand-deploy
 Remove any grant for `/opt/the-stand/deploy.sh`; `/opt/the-stand` may be writable by the app account even if the script itself is root-owned. Before starting the runner, use `sudo -u gha-runner -H sudo -n -l` to verify only the new helper is granted. Never run the runner itself as root or give it unrestricted sudo.
 
 Protect release tags in GitHub so only authorized maintainers can create them. Keep production secrets out of runner configuration and logs. The application `.env` remains owned by `the-stand` and is not read by the runner account.
+
+**Production (no GitHub runner):** Stop and disable any legacy `the-stand-deploy-release.timer`. From a reviewed snapshot outside the application checkout, install `infra/scripts/deploy-published-release.py` as `/usr/local/sbin/the-stand-deploy-published-release` (root-owned, mode `0755`), and the two `infra/systemd/the-stand-production-release.*` units under `/etc/systemd/system` (root-owned, mode `0644`). Verify installed files against the reviewed snapshot. Before enabling the units, initialize the publication cutoff once so existing releases do not deploy:
+
+```bash
+sudo install -d -o root -g root -m 0700 /var/lib/the-stand-production-release
+date -u +%Y-%m-%dT%H:%M:%SZ | sudo tee /var/lib/the-stand-production-release/published-after >/dev/null
+sudo chmod 0600 /var/lib/the-stand-production-release/published-after
+sudo python3 /usr/local/sbin/the-stand-deploy-published-release --dry-run
+sudo systemctl daemon-reload
+sudo systemctl enable --now the-stand-production-release.timer
+```
+
+Do not reinitialize the cutoff during upgrades. Publish a stable `v*` GitHub Release as the latest release when ready to deploy. If deployment fails, inspect `sudo journalctl -u the-stand-production-release.service` and the app's health and backup before clearing `/var/lib/the-stand-production-release/pending`. That latch prevents automatic retries after a potentially partial deployment. Stop the timer before performing manual deployment or recovery.
 
 ### Manual update (fallback)
 

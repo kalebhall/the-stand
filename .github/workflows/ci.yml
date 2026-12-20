@@ -70,6 +70,9 @@ jobs:
       - name: Check deployment helper syntax
         run: bash -n infra/scripts/deploy.sh
 
+      - name: Test production release gate
+        run: python3 -m unittest discover -s infra/scripts -p 'test_deploy_published_release.py'
+
       - name: Lint
         run: npm run lint
 

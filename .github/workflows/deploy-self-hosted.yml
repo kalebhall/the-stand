@@ -28,24 +28,3 @@ jobs:
         run: grep -Fqx 'DEPLOY_SCRIPT_API=2' /usr/local/sbin/the-stand-deploy
       - name: Deploy the exact commit tested by CI
         run: sudo -n /usr/local/sbin/the-stand-deploy main "$TARGET_SHA"
-
-  deploy-production:
-    name: Deploy tested release commit to production
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      startsWith(github.event.workflow_run.head_branch, 'v')
-    runs-on: [self-hosted, linux, the-stand-production]
-    timeout-minutes: 30
-    concurrency:
-      group: the-stand-production-deploy
-      cancel-in-progress: false
-    env:
-      TARGET_TAG: ${{ github.event.workflow_run.head_branch }}
-      TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
-    steps:
-      - name: Require the versioned exact-ref deploy helper
-        run: grep -Fqx 'DEPLOY_SCRIPT_API=2' /usr/local/sbin/the-stand-deploy
-      - name: Deploy the exact tag commit tested by CI
-        run: sudo -n /usr/local/sbin/the-stand-deploy release "$TARGET_TAG" "$TARGET_SHA"
